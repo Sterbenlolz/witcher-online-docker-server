@@ -7,10 +7,6 @@ The mod itself is **not** included in this repository. You must download it
 from its official source, place `WitcherServer.jar` in `mod/`, and build the
 image locally. The `mod/` directory is gitignored.
 
-> **Do not publish the built Docker image.** It contains the mod jar. Publishing
-> the image would redistribute the mod, which this project is specifically
-> designed to avoid. See [Legal and licensing](#legal-and-licensing).
-
 ---
 
 ## Contents
@@ -21,12 +17,7 @@ image locally. The `mod/` directory is gitignored.
 - [Networking and firewall](#networking-and-firewall)
 - [Configuration](#configuration)
 - [Server console](#server-console)
-- [Updating the server](#updating-the-server)
-- [Backups](#backups)
-- [Troubleshooting](#troubleshooting)
 - [Security notes](#security-notes)
-- [Before publishing this repo to GitHub](#before-publishing-this-repo-to-github)
-- [Legal and licensing](#legal-and-licensing)
 
 ---
 
@@ -100,55 +91,14 @@ Extract the downloaded archive. It contains `WitcherServer.jar` along with
 `server.properties`, `banned-players.json`, `whitelisted-players.json`, and
 `readme.txt`.
 
-Create a `mod/` directory and place the jar inside it:
+Create a `mod/` directory and place the mod files inside it:
 
 ```bash
 mkdir -p mod
-cp /path/to/extracted/WitcherServer.jar mod/WitcherServer.jar
+cp /path/to/extracted/WitcherServerMod/ mod/
 ```
 
-Only `mod/WitcherServer.jar` is used by the Docker build. The other files from
-the mod are not needed; this project supplies its own defaults. You may copy
-the whole extracted folder into `mod/` if you prefer, but it is ignored by
-Docker and git.
-
-Verify that git ignores it:
-
-```bash
-git status --short
-# mod/ should not appear
-```
-
-> The mod author's readme says redistribution from other sites is unauthorized.
-> Always download from the official Nexus Mods page and do not commit the jar.
-
-### 3. Optional: set your user/group IDs
-
-On Linux, the container runs Java as the user/group you specify with `PUID` and
-`PGID`. The defaults are `1000:1000`, which matches the first normal user on
-most systems. To check yours:
-
-```bash
-id -u
-id -g
-```
-
-If they are not `1000`, create a `.env` file:
-
-```bash
-cp .env.example .env
-```
-
-Edit `.env`:
-
-```dotenv
-PUID=1001
-PGID=1001
-```
-
-This prevents permission problems when the container writes to `./data`.
-
-### 4. Build and start
+### 3. Build and start
 
 On Linux:
 
@@ -164,7 +114,7 @@ docker compose -f docker-compose.yml -f docker-compose.bridge.yml up -d --build
 
 The first build downloads the Java 21 base image and can take a few minutes.
 
-### 5. Check the logs
+### 4. Check the logs
 
 ```bash
 docker compose logs -f --tail=100 witcher-online
@@ -193,8 +143,7 @@ to:
 <your-server-public-ip>:40000
 ```
 
-The exact client installation steps are on the Nexus Mods page. The server and
-client versions should match.
+The exact client installation steps are on the Nexus Mods page.
 
 ### Manual Docker commands (optional)
 
@@ -240,7 +189,6 @@ The server uses **UDP** for game traffic. The optional status page uses **TCP**.
 | Port | Protocol | Purpose |
 | --- | --- | --- |
 | `40000` | UDP | Game server (default). |
-| `40001` | TCP | Optional status page (`svgEnabled=true`). |
 
 ### Default: host networking (Linux)
 
@@ -258,7 +206,6 @@ security group:
 ```bash
 # Example with ufw
 sudo ufw allow 40000/udp
-sudo ufw allow 40001/tcp   # only if you enable the status page
 ```
 
 If the machine is behind a router, forward **UDP 40000** (and optionally TCP
@@ -374,65 +321,6 @@ make it persist across restarts, set `whitelist=true` in `server.properties`.
 IP entries added or removed with the console are saved to
 `whitelisted-players.json` immediately.
 
-### Optional status page
-
-Set the following in `./data/server.properties`:
-
-```properties
-svgEnabled=true
-svgPort=40001
-```
-
-Restart the container, then open:
-
-- `http://<server-ip>:40001/status.svg`
-- `http://<server-ip>:40001/players.svg`
-- `http://<server-ip>:40001/status.json`
-
-The status page has no authentication and shows player names. Only expose TCP
-40001 if you actually want it public.
-
-### JVM memory
-
-The default is `-Xms256m -Xmx1g`. Override it in `.env`:
-
-```dotenv
-JAVA_OPTS="-Xms512m -Xmx2g"
-```
-
-Then recreate the container:
-
-```bash
-docker compose up -d
-```
-
-`JAVA_OPTS` is split on whitespace. Use plain space-separated options and do
-not include literal quote characters in the value. If the container is killed
-for running out of memory, increase the limit and make sure the host has
-enough free RAM.
-
-### File ownership (`PUID` / `PGID`)
-
-The entrypoint starts as root only long enough to create/repair `./data` and
-then runs Java as `PUID:PGID`. Set these to your host user's IDs to avoid
-permission problems:
-
-```dotenv
-PUID=1000
-PGID=1000
-```
-
-On SELinux systems, add the `:Z` flag to the volume in `docker-compose.yml`:
-
-```yaml
-volumes:
-  - ./data:/app/server:Z
-```
-
-If you use rootless Docker, the IDs are mapped by the Docker daemon. If
-permissions still fail, use a named volume or set `PUID`/`PGID` to the IDs the
-container actually sees.
-
 ---
 
 ## Server console
@@ -470,151 +358,6 @@ prevents a restart. IP list changes are saved as they are made.
 
 ---
 
-## Updating the server
-
-1. Download the new mod version from Nexus Mods.
-2. Replace the jar:
-
-   ```bash
-   cp /path/to/new/WitcherServer.jar mod/WitcherServer.jar
-   ```
-
-3. Rebuild and recreate the container (use the same `-f` flags you use to
-   start it; the command below is for the Linux host-network setup):
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-4. Check the logs:
-
-   ```bash
-   docker compose logs -f --tail=100 witcher-online
-   ```
-
-Your `./data/server.properties`, ban list, and whitelist are preserved. The
-entrypoint copies the new jar into `./data` on every start, so you do not need
-to delete the old one.
-
-If a new server version adds configuration keys, add them to
-`./data/server.properties` manually. The entrypoint only creates missing files;
-it does not merge new defaults into an existing config.
-
-If a future mod version requires a newer Java release, update the `FROM` line
-in the `Dockerfile` (for example to `eclipse-temurin:22-jre-alpine`) and rebuild.
-
-To reset the configuration to the shipped defaults, stop the server, delete the
-relevant file(s) in `./data`, and start it again. Back up first.
-
----
-
-## Backups
-
-The important files are small:
-
-- `data/server.properties`
-- `data/banned-players.json`
-- `data/whitelisted-players.json`
-
-Example backup:
-
-```bash
-docker compose stop
-tar -czf "witcher-backup-$(date +%F).tar.gz" \
-  data/server.properties \
-  data/banned-players.json \
-  data/whitelisted-players.json
-docker compose start
-```
-
-The jar can be recreated from the image, so it does not need to be backed up.
-
----
-
-## Troubleshooting
-
-### Build fails: `"/mod/WitcherServer.jar" not found`
-
-The mod jar is missing. Download the mod from Nexus Mods and place it at
-`mod/WitcherServer.jar`. The file name is case-sensitive.
-
-### `permission denied` when writing `./data`
-
-Set `PUID` and `PGID` in `.env` to your host user's IDs, then recreate:
-
-```bash
-docker compose up -d
-```
-
-If needed, fix ownership manually:
-
-```bash
-sudo chown -R "$(id -u):$(id -g)" data
-```
-
-On SELinux, add `:Z` to the volume mount.
-
-### `Address already in use`
-
-Another process is using UDP 40000 or TCP 40001. Check:
-
-```bash
-ss -lunpt | grep -E '40000|40001'
-```
-
-Stop the other process or change `port`/`svgPort` in `./data/server.properties`
-and restart. With bridge networking, update the port mappings too.
-
-### Clients cannot connect
-
-- Confirm the server is running: `docker compose ps` and `docker compose logs`.
-- Confirm **UDP** 40000 is open in the host firewall and cloud security group.
-- If behind a router, confirm UDP 40000 is forwarded to the host.
-- Connect to the public IP, not `127.0.0.1`.
-- Confirm the client has the matching Witcher Online client mod installed.
-- Confirm the client and server versions match.
-
-### Status page does not load
-
-- Set `svgEnabled=true` in `./data/server.properties`.
-- Restart the container.
-- Confirm the port in `svgPort` is open (TCP).
-- Check the logs for `Starting Witcher Online status SVG server on *:<port>`.
-- Use the correct URL: `http://<server-ip>:40001/status.svg`.
-
-### Container exits or restarts repeatedly
-
-Check the logs:
-
-```bash
-docker compose logs --tail=200 witcher-online
-```
-
-Common causes:
-
-- Missing or wrong `WitcherServer.jar`.
-- Invalid value in `server.properties`.
-- Port already in use.
-- Not enough memory (container OOM-killed).
-
-### Bans or whitelist affect everyone
-
-This is usually caused by bridge networking hiding client IPs. Switch to host
-networking on Linux (the default `docker-compose.yml`) so the server sees real
-client addresses.
-
-### `no main manifest attribute` or Java version errors
-
-Use the `WitcherServer.jar` from the server mod, not a client mod jar. The image
-already contains Java 21; do not try to run the jar with an older host Java.
-
-### Docker warns that the `buildx` plugin is missing
-
-The build falls back to Docker's classic builder and still works. Installing the
-`docker-buildx` package/plugin removes the warning and enables BuildKit.
-
----
-
 ## Security notes
 
 - The mod is third-party binary software. Review and trust its source before
@@ -632,40 +375,6 @@ The build falls back to Docker's classic builder and still works. Installing the
 
 ---
 
-## Before publishing this repo to GitHub
-
-This repository is designed to be safe to publish **without** the mod. Before
-you push:
-
-```bash
-git status --short
-git ls-files | grep -E '(^|/)mod/|\.jar$' || echo "No mod files tracked"
-```
-
-Expected:
-
-- `mod/` does not appear in `git status`.
-- No `.jar` files are tracked.
-- `data/`, `.env`, and logs are not tracked.
-
-The `.gitignore` already ignores `/mod/`, `*.jar`, `/data/`, `.env`, and logs.
-Do not use `git add -f` on those paths.
-
-If you accidentally committed the jar in the past, remove it from the entire
-git history before publishing (for example with `git filter-repo` or the BFG
-Repo-Cleaner), then force-push the cleaned history. Deleting it in a new commit
-is not enough: it remains in the repository history.
-
-Also:
-
-- Do not push the built image to Docker Hub, GHCR, or any other registry.
-- Do not attach the mod jar to a GitHub release.
-- `./data` contains a copy of `WitcherServer.jar` created at runtime. Do not
-  upload, zip, or otherwise share the `data/` directory.
-- Keep the mod's own readme and license terms with your local copy.
-
----
-
 ## Legal and licensing
 
 - This project is **unofficial** and is not affiliated with CD Projekt Red,
@@ -679,7 +388,3 @@ Also:
 - Built Docker images contain the mod jar. Do not publish or redistribute them.
 - *The Witcher* and *The Witcher 3: Wild Hunt* are trademarks of CD Projekt Red.
   This project does not include or distribute any game assets.
-
-See [`NOTICE.md`](NOTICE.md) for the full third-party notice and disclaimer.
-This is not legal advice; consult a qualified lawyer if you plan to redistribute
-the mod or a built image.
