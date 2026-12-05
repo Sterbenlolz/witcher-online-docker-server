@@ -223,7 +223,6 @@ docker compose -f docker-compose.yml -f docker-compose.bridge.yml up -d --build
 Then open/forward the published ports shown in `docker-compose.bridge.yml`:
 
 - `40000/udp`
-- `40001/tcp`
 
 **Warning:** with bridge networking, Docker may present client connections as
 coming from the Docker gateway. IP-based bans and the whitelist may then affect

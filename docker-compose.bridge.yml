@@ -12,4 +12,3 @@ services:
     network_mode: bridge
     ports:
       - "40000:40000/udp"
-      - "40001:40001/tcp"
