@@ -1,0 +1,39 @@
+services:
+  witcher-online:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: witcher-online-server:local
+    container_name: witcher-online
+    # Restart after crashes, but not after a clean exit from the in-app
+    # "stop" console command. Use "docker compose stop" to stop it from outside.
+    restart: on-failure:5
+    init: true
+    stdin_open: true
+    tty: true
+    stop_grace_period: 30s
+
+    # Host networking is recommended on Linux: the server sees real client IPs,
+    # which matters for the IP-based ban and whitelist features. It also avoids
+    # Docker NAT overhead for the UDP game traffic.
+    #
+    # On Docker Desktop (macOS/Windows), use the bridge override instead:
+    #   docker compose -f docker-compose.yml -f docker-compose.bridge.yml up -d --build
+    network_mode: host
+
+    environment:
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      JAVA_OPTS: "${JAVA_OPTS:-}"
+
+    volumes:
+      # The container copies the mod jar into this directory on every start and
+      # stores server.properties, banned-players.json, and whitelisted-players.json
+      # here. Back up ./data regularly.
+      - ./data:/app/server
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

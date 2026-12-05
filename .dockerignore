@@ -1,0 +1,26 @@
+# Keep the build context small and avoid leaking local data into the image.
+.git
+.gitignore
+.github
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+*.swp
+data
+.env
+.env.*
+*.log
+*.tar.gz
+
+# Documentation and Compose files are not needed inside the image.
+# LICENSE and NOTICE.md are intentionally included so the image carries the
+# packaging license and the third-party disclaimer.
+README.md
+docker-compose*.yml
+compose.override.yaml
+
+# Only the mod jar is needed from mod/. The rest of the extracted mod is
+# intentionally excluded from the build context.
+mod/*
+!mod/WitcherServer.jar

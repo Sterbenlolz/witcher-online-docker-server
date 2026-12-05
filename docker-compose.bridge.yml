@@ -1,0 +1,15 @@
+# Bridge-networking override for Docker Desktop (macOS/Windows) or any host
+# where host networking is not available.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.bridge.yml up -d --build
+#
+# Note: with bridge networking Docker may hide the real client IP behind the
+# Docker gateway. IP-based bans and the whitelist may then affect every player
+# or behave unpredictably. Prefer host networking on a Linux server.
+services:
+  witcher-online:
+    network_mode: bridge
+    ports:
+      - "40000:40000/udp"
+      - "40001:40001/tcp"
