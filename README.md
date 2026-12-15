@@ -134,7 +134,7 @@ Author: rejuvenate7 - Github: https://github.com/rejuvenate7
 
 Press `Ctrl-C` to stop following the logs. The server keeps running.
 
-### 6. Connect from the game
+### 5. Connect from the game
 
 Install the matching client-side part of the Witcher Online mod, then connect
 to:
@@ -250,19 +250,6 @@ If you use bridge networking, also update the port mapping in
 ---
 
 ## Configuration
-
-On first start, the entrypoint creates `./data/` and fills it with:
-
-```text
-data/
-├── WitcherServer.jar          # copied from the image on every start
-├── server.properties          # live configuration
-├── banned-players.json        # banned IPs
-└── whitelisted-players.json   # whitelisted IPs
-```
-
-Edit these files on the host. Stop the container before editing the JSON lists
-so the running server does not overwrite your changes.
 
 ### `server.properties`
 
